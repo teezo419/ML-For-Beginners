@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CGPA planner</title>
+<meta name="claude:search" content="A CGPA calculator and planner. Upload past semester results as PDF, Excel, CSV or pasted text; the page reads the courses, units and grades, sorts them by semester, and works out your current CGPA. Add the courses for upcoming semesters to see the best CGPA you can still reach, project it with planned grades, and get a grade plan for a target class of degree. Works on the 5-point and 4-point scales.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--panel:light-dark(#ffffff,#0e1a3d);--soft:light-dark(#f1f3f8,#13224d);--line:light-dark(#d9deea,#24356a);--ink:light-dark(#0b1f4b,#e9edf7);--mute:light-dark(#4d5b7c,#a7b2cf);--band:#0b1f4b;--acc:#e0115f;--acc2:light-dark(#b30d4c,#ff5c95);--ok:light-dark(#0b7a4b,#4fd69c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800}
+h3{font-size:19px;font-weight:700}
+.scroll{overflow-x:auto}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+header{background:var(--band);color:#fff;padding:28px 0 32px}
+header .top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+header p{margin:6px 0 0;color:#c9d2ea;max-width:62ch}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:24px;margin-top:24px}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stat{background:#13285e;border-radius:12px;padding:14px 16px}
+.stat b{display:block;font:800 clamp(30px,4.4vw,46px)/1 "Red Hat Display",sans-serif}
+.stat span{color:#c9d2ea;font-size:14px}
+.stat small{display:block;color:#fff;font-size:14px;margin-top:6px}
+.stat.main{background:#fff;color:var(--band)}
+.stat.main span{color:#4d5b7c}.stat.main small{color:var(--band)}
+.stat.best{background:var(--acc)}.stat.best span{color:#ffe1ec}
+.chart{background:#13285e;border-radius:12px;padding:16px}
+.chart h3{color:#fff;margin-bottom:10px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:14px;margin:7px 0}
+.bar .nm{color:#c9d2ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .tr{height:22px;background:#0b1f4b;border-radius:6px;overflow:hidden;position:relative}
+.bar .fl{height:100%;background:#fff;border-radius:6px}
+.bar .fl.fut{background:repeating-linear-gradient(135deg,var(--acc) 0 8px,#ff4d8d 8px 16px)}
+.bar .v{font-weight:700;text-align:right}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:#c9d2ea;margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:#fff;margin-inline-end:6px;vertical-align:-1px}
+.legend i.f{background:var(--acc)}
+.empty{color:#c9d2ea;font-size:14px}
+main section{padding:36px 0;border-bottom:1px solid var(--line)}
+.sh{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;margin-bottom:18px}
+.sh p{margin:6px 0 0;color:var(--mute);max-width:70ch}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn{font:600 15px "Red Hat Text",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover,.btn:hover{border-color:var(--ink)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.ghost{border-color:transparent;background:transparent;color:var(--mute);min-height:36px;padding:0 10px}
+button.ghost:hover{color:var(--acc2)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font:16px "Red Hat Text",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;width:100%}
+textarea{min-height:140px;resize:vertical}
+header select{width:auto;background:#13285e;color:#fff;border-color:#2b4382;min-height:44px}
+header label{font-size:14px;color:#c9d2ea;display:flex;gap:8px;align-items:center}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;background:var(--soft);transition:border-color .15s}
+.drop.on{border-color:var(--acc)}
+.drop p{margin:6px 0 12px;color:var(--mute)}
+.msg{margin-top:12px;font-size:15px}
+.msg.err{color:var(--acc2)}
+.msg.ok{color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:16px;margin-top:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card.fut{border-color:var(--acc)}
+.ch{display:flex;gap:4px;align-items:center;margin-bottom:10px}.ch>*{flex:none}.ch>input{flex:1 1 auto;width:auto}
+.ch input{font:700 17px "Red Hat Display",sans-serif;border-color:transparent;background:transparent;padding:6px}
+.ch input:hover,.ch input:focus{border-color:var(--line)}
+.gpa{white-space:nowrap;font-weight:700;color:var(--acc2)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;padding:6px 4px;border-bottom:1px solid var(--line)}
+th button{all:unset;cursor:pointer;padding:2px 0}
+th button:focus-visible{outline:2px solid var(--acc)}
+td{padding:4px;border-bottom:1px solid var(--line);vertical-align:middle}
+td input,td select{min-height:36px;padding:5px 7px;border-color:transparent;background:transparent}
+td input:hover,td select:hover,td input:focus,td select:focus{border-color:var(--line);background:var(--panel)}
+td.u{width:4.5em}td.g{width:5.5em}td.x{width:2.5em}td.c{width:7.5em}
+.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-top:10px;font-size:14px;color:var(--mute)}
+.target{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:20px}
+@media(max-width:820px){.target{grid-template-columns:minmax(0,1fr)}}
+.big{font:800 clamp(34px,5vw,52px)/1 "Red Hat Display",sans-serif;color:var(--acc2)}
+.facts{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.facts li{background:var(--soft);border-radius:10px;padding:12px 14px}
+.facts b{color:var(--ink)}
+.note{font-size:14px;color:var(--mute)}
+.paste{display:none;margin-top:14px;text-align:left}
+.paste.on{display:block}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:min(560px,92vw)}
+footer{padding:28px 0 40px;color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em;text-align:start;width:auto}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;white-space:normal;color:var(--mute);padding-top:8px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>CGPA planner</h1>
+    <p>Upload your past results, add next semester's courses, and see the best CGPA you can still finish with.</p>
+   </div>
+   <div class="row">
+    <label>Grading scale
+     <select id="scale"><option value="5">5-point (A=5 … F=0)</option><option value="4">4-point (A=4 … F=0)</option></select>
+    </label>
+    <button id="undo" disabled>Undo</button>
+   </div>
+  </div>
+  <div class="hero">
+   <div class="stats" id="stats"></div>
+   <div class="chart"><h3>GPA by semester</h3><div id="bars"></div>
+    <div class="legend"><span><i></i>Past results</span><span><i class="f"></i>Upcoming, with your planned grades</span></div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<main class="wrap">
+ <section id="past">
+  <div class="sh">
+   <div><h2>Past results</h2><p>Each file you upload becomes a semester. Files that contain several semesters (a transcript, or a sheet with a semester column) are split for you. Check what was read and fix anything in the tables.</p></div>
+   <div class="row"><button id="sortSem">Sort semesters by date</button><button id="addPast">Add semester by hand</button></div>
+  </div>
+  <div class="drop" id="drop">
+   <h3>Drop result files here</h3>
+   <p>PDF result slips or transcripts, Excel (.xlsx, .xls), CSV or .txt. Scanned photos can't be read: paste the text instead.</p>
+   <div class="row" style="justify-content:center">
+    <label class="btn" style="display:inline-flex;align-items:center" for="file">Choose files</label>
+    <input type="file" id="file" multiple accept=".pdf,.csv,.xlsx,.xls,.txt,.tsv" hidden>
+    <button id="pasteBtn">Paste result text</button>
+   </div>
+   <div class="paste" id="paste">
+    <textarea id="pasteTxt" placeholder="Paste copied result text, one course per line, e.g.&#10;First Semester 2024/2025&#10;CSC 201  Computer Programming I  3  72  A&#10;MTH 201  Mathematical Methods  3  B"></textarea>
+    <div class="row" style="margin-top:8px"><input id="pasteName" placeholder="Semester name (optional)" style="max-width:280px"><button class="pri" id="pasteGo">Read text</button></div>
+   </div>
+   <div class="msg" id="msg" role="status"></div>
+  </div>
+  <div class="grid" id="pastList"></div>
+ </section>
+
+ <section id="upcoming">
+  <div class="sh">
+   <div><h2>Upcoming semesters</h2><p>Enter the courses you will take and their units. Set the grade you expect for each one; any course left on "Best" counts as the top grade.</p></div>
+   <div class="row"><button id="addFut" class="pri">Add upcoming semester</button></div>
+  </div>
+  <div class="grid" id="futList"></div>
+ </section>
+
+ <section id="plan">
+  <div class="sh"><div><h2>Target and best outcome</h2><p>Pick the CGPA you want to graduate with. The planner works out the average you need in the remaining units and can fill in the easiest set of grades that gets you there.</p></div></div>
+  <div class="target">
+   <div class="card">
+    <label for="target"><h3>Target CGPA</h3></label>
+    <div class="row" style="margin:10px 0"><input id="target" type="number" step="0.01" min="0" style="max-width:140px"><select id="preset" style="max-width:260px"></select></div>
+    <div class="note">Needed average GPA in your upcoming units</div>
+    <div class="big" id="need">–</div>
+    <div class="row" style="margin-top:14px"><button class="pri" id="mkPlan">Fill my grades to hit the target</button><button id="allBest">Reset to best</button></div>
+    <div class="msg" id="planMsg" role="status"></div>
+   </div>
+   <ul class="facts" id="facts"></ul>
+  </div>
+ </section>
+
+ <section id="ranked">
+  <div class="sh">
+   <div><h2>All past courses, ranked</h2><p>Every course you've taken in one list. Click a column to sort. The weight column shows how many grade points each course added.</p></div>
+   <div class="row"><button id="copyCsv">Copy all as CSV</button><button id="clearAll">Clear everything</button></div>
+  </div>
+  <div class="card scroll"><table class="stack" id="rank"></table></div>
+ </section>
+</main>
+<footer class="wrap">Everything stays in this browser; nothing is uploaded. The sample results shown at first are made up, so replace them with your own. Repeated courses are counted each time they appear: delete a failed attempt if your school replaces it.</footer>
+
+<dialog id="dlg"><p id="dlgTxt"></p><div class="row" style="justify-content:flex-end"><button id="dlgNo">Cancel</button><button class="pri" id="dlgYes">Yes, clear</button></div></dialog>
+
+<script>
+{
+const SCALES={
+ '5':{max:5,grades:[['A',5],['B',4],['C',3],['D',2],['E',1],['F',0]],cut:[[70,'A'],[60,'B'],[50,'C'],[45,'D'],[40,'E'],[0,'F']],
+  cls:[[4.5,'First class'],[3.5,'Second class upper'],[2.4,'Second class lower'],[1.5,'Third class'],[1,'Pass'],[0,'Below pass']]},
+ '4':{max:4,grades:[['A',4],['B',3],['C',2],['D',1],['F',0]],cut:[[90,'A'],[80,'B'],[70,'C'],[60,'D'],[0,'F']],
+  cls:[[3.9,'Summa cum laude range'],[3.7,'Magna cum laude range'],[3.5,'Cum laude range'],[2,'Good standing'],[0,'Below good standing']]}
+};
+const KEY='cgpa-planner-v1';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let uid=Date.now();const nid=()=>(uid++).toString(36);
+const sample=()=>({scale:'5',target:4.5,semesters:[
+ {id:nid(),name:'100 Level First Semester 2023/2024',kind:'past',courses:[
+  ['GST 101','Use of English I',2,'A'],['MTH 101','Elementary Mathematics I',3,'B'],['PHY 101','General Physics I',3,'C'],['CHM 101','General Chemistry I',3,'B'],['CSC 101','Introduction to Computing',3,'A'],['BIO 101','General Biology I',2,'A']]},
+ {id:nid(),name:'100 Level Second Semester 2023/2024',kind:'past',courses:[
+  ['GST 102','Use of English II',2,'A'],['MTH 102','Elementary Mathematics II',3,'A'],['PHY 102','General Physics II',3,'B'],['CHM 102','General Chemistry II',3,'C'],['CSC 102','Introduction to Problem Solving',3,'A']]},
+ {id:nid(),name:'200 Level First Semester 2024/2025',kind:'future',courses:[
+  ['CSC 201','Computer Programming I',3,''],['MTH 201','Mathematical Methods I',3,''],['CSC 203','Discrete Structures',3,''],['STA 201','Statistics for Physical Sciences',2,''],['GST 201','Nigerian Peoples and Culture',2,'']]}
+].map(s=>({...s,courses:s.courses.map(([code,title,units,grade])=>({id:nid(),code,title,units,grade,score:''}))}))});
+
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.semesters))S=sample();
+const hist=[];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
+const mut=f=>{snap();f();save();render()};
+
+const sc=()=>SCALES[S.scale]||SCALES['5'];
+const gp=g=>{const r=sc().grades.find(x=>x[0]===g);return r?r[1]:null};
+const letterFor=p=>sc().grades.find(x=>x[1]===p)?.[0];
+const fromScore=n=>sc().cut.find(c=>n>=c[0])[1];
+const cls=v=>sc().cls.find(c=>v>=c[0]-1e-9)?.[1]||'';
+const f2=v=>v==null||!isFinite(v)?'–':(Math.floor(v*100+1e-6)/100).toFixed(2);
+const units=c=>{const u=parseFloat(c.units);return isFinite(u)&&u>0?u:0};
+
+function semStats(s){
+ let U=0,P=0;
+ for(const c of s.courses){const u=units(c);if(!u)continue;
+  const p=s.kind==='future'?(c.grade?gp(c.grade):sc().max):gp(c.grade);
+  if(p==null)continue;U+=u;P+=u*p}
+ return{U,P,gpa:U?P/U:null};
+}
+function totals(){
+ let PU=0,PP=0,FU=0,FP=0;
+ for(const s of S.semesters){const t=semStats(s);if(s.kind==='future'){FU+=t.U;FP+=t.P}else{PU+=t.U;PP+=t.P}}
+ const max=sc().max;
+ return{PU,PP,FU,FP,cur:PU?PP/PU:null,best:PU+FU?(PP+FU*max)/(PU+FU):null,proj:PU+FU?(PP+FP)/(PU+FU):null,
+  worst:PU+FU?PP/(PU+FU):null,need:FU?(S.target*(PU+FU)-PP)/FU:null};
+}
+
+/* ---------- rendering ---------- */
+let sortBy={};let rankSort={k:'pts',d:-1};
+function render(){
+ $('#scale').value=S.scale;$('#undo').disabled=!hist.length;
+ if(document.activeElement!==$('#target'))$('#target').value=S.target;
+ const T=totals(),max=sc().max;
+ $('#stats').innerHTML=[
+  ['main','Current CGPA',f2(T.cur),T.cur==null?'Add past results':cls(T.cur)+' · '+T.PU+' units'],
+  ['best','Best possible CGPA',f2(T.best),T.FU?cls(T.best)+' if every upcoming course is an A':'Add upcoming courses'],
+  ['','Projected with your plan',f2(T.proj),T.FU?cls(T.proj):'No upcoming courses yet'],
+  ['','Lowest it can fall to',f2(T.worst),T.FU?'If every upcoming course fails':'–']
+ ].map(([k,l,v,s])=>`<div class="stat ${k}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join('');
+ const semRows=S.semesters.filter(s=>s.courses.length);
+ $('#bars').innerHTML=semRows.length?semRows.map(s=>{const g=semStats(s).gpa;
+  return `<div class="bar"><span class="nm" title="${esc(s.name)}">${esc(s.name)}</span><span class="tr"><span class="fl ${s.kind==='future'?'fut':''}" style="display:block;width:${g==null?0:g/max*100}%"></span></span><span class="v">${f2(g)}</span></div>`}).join('')
+  :'<p class="empty">No semesters yet.</p>';
+ $('#pastList').innerHTML=S.semesters.filter(s=>s.kind!=='future').map(card).join('')||'<p class="note">No past semesters yet: upload a file above.</p>';
+ $('#futList').innerHTML=S.semesters.filter(s=>s.kind==='future').map(card).join('')||'<p class="note">No upcoming semesters yet.</p>';
+ renderPlan(T);renderRank();
+}
+const gradeOpts=(g,fut)=>(fut?`<option value="" ${!g?'selected':''}>Best</option>`:`<option value="" ${!g?'selected':''}>?</option>`)+sc().grades.map(([l])=>`<option ${l===g?'selected':''}>${l}</option>`).join('');
+function card(s){
+ const fut=s.kind==='future',t=semStats(s),o=sortBy[s.id];
+ let cs=[...s.courses];
+ if(o)cs.sort((a,b)=>{const va=o.k==='units'?units(a):o.k==='grade'?(gp(a.grade)??-1):String(a[o.k]||'').toLowerCase(),vb=o.k==='units'?units(b):o.k==='grade'?(gp(b.grade)??-1):String(b[o.k]||'').toLowerCase();return(va>vb?1:va<vb?-1:0)*o.d});
+ const th=(k,l)=>`<th><button data-sort="${k}" data-s="${s.id}">${l}${o&&o.k===k?(o.d>0?' ↑':' ↓'):''}</button></th>`;
+ const idx=S.semesters.indexOf(s);
+ return `<div class="card ${fut?'fut':''}" data-s="${s.id}">
+ <div class="ch"><input value="${esc(s.name)}" data-f="name" aria-label="Semester name"><span class="gpa">GPA ${f2(t.gpa)}</span>
+ <button class="ghost" data-act="up" title="Move up" aria-label="Move up" ${idx===0?'disabled':''}>↑</button><button class="ghost" data-act="down" title="Move down" aria-label="Move down">↓</button><button class="ghost" data-act="delsem" title="Delete semester">Delete</button></div>
+ <table class="stack"><thead><tr>${th('code','Code')}${th('title','Title')}${th('units','Units')}${th('grade',fut?'Planned':'Grade')}<th></th></tr></thead><tbody>
+ ${cs.map(c=>`<tr data-c="${c.id}"><td class="c"><input value="${esc(c.code)}" data-f="code" aria-label="Course code"></td><td><input value="${esc(c.title)}" data-f="title" aria-label="Course title"></td><td class="u"><input value="${esc(c.units)}" data-f="units" inputmode="decimal" aria-label="Units"></td><td class="g"><select data-f="grade" aria-label="Grade">${gradeOpts(c.grade,fut)}</select></td><td class="x"><button class="ghost" data-act="delc" aria-label="Remove course">✕</button></td></tr>`).join('')}
+ </tbody></table>
+ <div class="foot"><button data-act="addc">Add course</button><span>${t.U} units · ${f2(t.P)} points${fut?'':` · ${s.courses.filter(c=>gp(c.grade)==null).length?'some grades missing':'all graded'}`}</span></div></div>`;
+}
+function renderPlan(T){
+ const max=sc().max,opts=sc().cls.filter(c=>c[0]>0);
+ $('#preset').innerHTML='<option value="">Pick a class of degree…</option>'+opts.map(c=>`<option value="${c[0]}">${c[1]} (${c[0].toFixed(2)})</option>`).join('');
+ const n=T.need;let needTxt='–';
+ if(n!=null){needTxt=n>max+1e-9?'Out of reach':n<=0?'Already safe':f2(n)}
+ $('#need').textContent=needTxt;
+ const fut=S.semesters.filter(s=>s.kind==='future').flatMap(s=>s.courses.filter(units).map(c=>({...c,sem:s.name})));
+ const heavy=[...fut].sort((a,b)=>units(b)-units(a)).slice(0,3);
+ const past=S.semesters.filter(s=>s.kind!=='future').flatMap(s=>s.courses.filter(c=>units(c)&&gp(c.grade)!=null));
+ const lost=past.reduce((a,c)=>a+units(c)*(max-gp(c.grade)),0);
+ const L=[];
+ if(T.cur!=null)L.push(`You have <b>${T.PU} units</b> done with <b>${f2(T.PP)} grade points</b>, a CGPA of <b>${f2(T.cur)}</b> (${esc(cls(T.cur))}).`);
+ if(T.FU){
+  L.push(`With <b>${T.FU} units</b> to come, the best you can finish with is <b>${f2(T.best)}</b> (${esc(cls(T.best))}).`);
+  if(n!=null)L.push(n>max+1e-9?`A <b>${f2(S.target)}</b> can't be reached with only these upcoming units, even with straight ${letterFor(max)}s. Add more upcoming semesters, or aim for ${f2(T.best)}.`
+   :n<=0?`You'd stay at or above <b>${f2(S.target)}</b> even if you failed every upcoming course.`
+   :`To reach <b>${f2(S.target)}</b> you need an average of <b>${f2(n)}</b> across the upcoming units, about ${n>max-1?'all '+letterFor(max)+'s':'a mix of '+letterFor(Math.ceil(n))+'s and '+letterFor(Math.floor(n))+'s'}.`);
+  if(heavy.length)L.push(`Your heaviest upcoming courses carry the most weight: ${heavy.map(c=>`<b>${esc(c.code||c.title||'untitled')}</b> (${units(c)} units)`).join(', ')}. One grade higher in a ${units(heavy[0])}-unit course adds ${(units(heavy[0])/(T.PU+T.FU)).toFixed(3)} to your CGPA.`);
+ }else L.push('Add your upcoming semesters to see the best CGPA you can still reach.');
+ if(past.length)L.push(`Grade points lost so far: <b>${f2(lost)}</b> out of a possible ${f2(T.PU*max)}.`);
+ $('#facts').innerHTML=L.map(x=>`<li>${x}</li>`).join('');
+}
+function renderRank(){
+ const rows=S.semesters.filter(s=>s.kind!=='future').flatMap(s=>s.courses.map(c=>({...c,sem:s.name,u:units(c),p:gp(c.grade)})));
+ rows.forEach(r=>r.pts=r.p==null?-1:r.u*r.p);
+ const k=rankSort.k,d=rankSort.d;
+ rows.sort((a,b)=>{const va=k==='grade'?(a.p??-1):k==='u'||k==='pts'?a[k]:String(a[k]||'').toLowerCase(),vb=k==='grade'?(b.p??-1):k==='u'||k==='pts'?b[k]:String(b[k]||'').toLowerCase();return(va>vb?1:va<vb?-1:0)*d});
+ const th=(kk,l)=>`<th><button data-rank="${kk}">${l}${k===kk?(d>0?' ↑':' ↓'):''}</button></th>`;
+ $('#rank').innerHTML=`<thead><tr>${th('code','Code')}${th('title','Title')}${th('sem','Semester')}${th('u','Units')}${th('grade','Grade')}${th('pts','Weight')}</tr></thead><tbody>`+
+  (rows.length?rows.map(r=>`<tr><td>${esc(r.code)}</td><td>${esc(r.title)}</td><td>${esc(r.sem)}</td><td>${r.u||''}</td><td>${esc(r.grade||'?')}</td><td>${r.pts<0?'':f2(r.pts)}</td></tr>`).join(''):'<tr><td colspan="6">No past courses yet.</td></tr>')+'</tbody>';
+}
+
+/* ---------- events ---------- */
+const semOf=el=>S.semesters.find(s=>s.id===el.closest('[data-s]')?.dataset.s);
+document.addEventListener('change',e=>{
+ const t=e.target,f=t.dataset.f;if(!f)return;const s=semOf(t);if(!s)return;
+ mut(()=>{if(f==='name'){s.name=t.value.trim()||'Untitled semester';return}
+  const c=s.courses.find(c=>c.id===t.closest('[data-c]').dataset.c);
+  c[f]=f==='code'?t.value.toUpperCase().trim():t.value.trim()});
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.sort){const id=b.dataset.s,o=sortBy[id];sortBy[id]=o&&o.k===b.dataset.sort?{k:o.k,d:-o.d}:{k:b.dataset.sort,d:b.dataset.sort==='grade'||b.dataset.sort==='units'?-1:1};render();return}
+ if(b.dataset.rank){const k=b.dataset.rank;rankSort=rankSort.k===k?{k,d:-rankSort.d}:{k,d:k==='pts'||k==='u'||k==='grade'?-1:1};renderRank();return}
+ const a=b.dataset.act;if(!a)return;const s=semOf(b);if(!s)return;
+ mut(()=>{const i=S.semesters.indexOf(s);
+  if(a==='addc')s.courses.push({id:nid(),code:'',title:'',units:3,grade:'',score:''});
+  if(a==='delc')s.courses=s.courses.filter(c=>c.id!==b.closest('[data-c]').dataset.c);
+  if(a==='delsem')S.semesters.splice(i,1);
+  if(a==='up'&&i>0)[S.semesters[i-1],S.semesters[i]]=[S.semesters[i],S.semesters[i-1]];
+  if(a==='down'&&i<S.semesters.length-1)[S.semesters[i+1],S.semesters[i]]=[S.semesters[i],S.semesters[i+1]];
+ });
+});
+$('#undo').onclick=()=>{if(!hist.length)return;S=JSON.parse(hist.pop());save();render()};
+$('#scale').onchange=e=>mut(()=>{S.scale=e.target.value;
+ for(const s of S.semesters)for(const c of s.courses){const n=parseFloat(c.score);
+  if(isFinite(n)&&s.kind!=='future')c.grade=fromScore(n);else if(c.grade&&gp(c.grade)==null)c.grade=c.grade==='E'?'D':'F'}
+ if(S.target>sc().max)S.target=sc().cls[0][0]});
+$('#target').onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)&&v>=0)mut(()=>S.target=Math.min(v,sc().max));else render()};
+$('#preset').onchange=e=>{if(e.target.value)mut(()=>S.target=parseFloat(e.target.value))};
+$('#addPast').onclick=()=>mut(()=>{const i=S.semesters.findIndex(s=>s.kind==='future');const s={id:nid(),name:'Semester '+(S.semesters.filter(s=>s.kind!=='future').length+1),kind:'past',courses:[{id:nid(),code:'',title:'',units:3,grade:'',score:''}]};i<0?S.semesters.push(s):S.semesters.splice(i,0,s)});
+$('#addFut').onclick=()=>mut(()=>S.semesters.push({id:nid(),name:'Upcoming semester '+(S.semesters.filter(s=>s.kind==='future').length+1),kind:'future',courses:[1,2,3].map(()=>({id:nid(),code:'',title:'',units:3,grade:'',score:''}))}));
+$('#sortSem').onclick=()=>mut(()=>{const p=S.semesters.filter(s=>s.kind!=='future'),f=S.semesters.filter(s=>s.kind==='future');
+ const ord=a=>a.map((s,i)=>({s,i,k:chronoKey(s.name)})).sort((x,y)=>x.k-y.k||x.i-y.i).map(x=>x.s);S.semesters=[...ord(p),...ord(f)]});
+$('#allBest').onclick=()=>mut(()=>{for(const s of S.semesters)if(s.kind==='future')s.courses.forEach(c=>c.grade='');$('#planMsg').textContent=''});
+$('#mkPlan').onclick=()=>{const r=makePlan();const m=$('#planMsg');m.className='msg '+(r.ok?'ok':'err');m.textContent=r.msg};
+$('#copyCsv').onclick=async()=>{const lines=[['Semester','Status','Code','Title','Units','Grade','Score']];
+ for(const s of S.semesters)for(const c of s.courses)lines.push([s.name,s.kind==='future'?'upcoming':'past',c.code,c.title,c.units,c.grade,c.score]);
+ const csv=lines.map(r=>r.map(v=>{v=String(v??'');return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n');
+ try{await navigator.clipboard.writeText(csv);flash('Copied '+(lines.length-1)+' courses as CSV.','ok')}catch(e){flash('Copy was blocked by the browser.','err')}};
+const dlg=$('#dlg');
+$('#clearAll').onclick=()=>{$('#dlgTxt').textContent='Remove every semester and course? You can still undo this.';dlg.showModal()};
+$('#dlgNo').onclick=()=>dlg.close();
+$('#dlgYes').onclick=()=>{dlg.close();mut(()=>S.semesters=[])};
+function flash(t,k){const m=$('#msg');m.className='msg '+(k||'');m.textContent=t}
+
+/* ---------- planner ---------- */
+function makePlan(){
+ const T=totals(),max=sc().max;
+ const cs=S.semesters.filter(s=>s.kind==='future').flatMap(s=>s.courses.filter(units));
+ if(!cs.length)return{ok:false,msg:'Add upcoming courses with units first.'};
+ const U=cs.reduce((a,c)=>a+Math.round(units(c)),0);
+ let N=Math.ceil(S.target*(T.PU+U)-T.PP-1e-6);
+ if(N>U*max)return{ok:false,msg:`Not reachable: even all ${letterFor(max)}s give ${f2(T.best)}.`};
+ N=Math.max(N,0);
+ let g=Math.min(Math.floor(N/U),max),R=N-g*U;
+ let bump=new Set();
+ if(R>0){ // smallest set of units summing to at least R (fewest courses on ties)
+  const order=[...cs].sort((a,b)=>units(b)-units(a));const best=new Map([[0,[]]]);
+  for(const c of order){const u=Math.round(units(c));for(const [s,l] of [...best]){const ns=s+u,cur=best.get(ns);if(!cur||cur.length>l.length+1)best.set(ns,[...l,c.id])}}
+  const k=[...best.keys()].filter(s=>s>=R).sort((a,b)=>a-b)[0];bump=new Set(best.get(k));
+ }
+ mut(()=>{for(const s of S.semesters)if(s.kind==='future')for(const c of s.courses)if(units(c))c.grade=letterFor(bump.has(c.id)?g+1:g)});
+ const T2=totals();
+ return{ok:true,msg:`Done. These grades give a projected CGPA of ${f2(T2.proj)}. Courses with the most units got the higher grades, since they move your CGPA most.`};
+}
+
+/* ---------- reading files ---------- */
+function chronoKey(n){
+ const y=n.match(/\b(19|20)(\d{2})\b/),l=n.match(/\b([1-8])00\s*(l\b|lvl|level)/i);
+ const sm=/\b(first|1st|harmattan|fall|autumn)\b|semester\s*(1|i)\b/i.test(n)?1:/\b(second|2nd|rain|spring)\b|semester\s*(2|ii)\b/i.test(n)?2:/\b(third|3rd|summer)\b/i.test(n)?3:0;
+ const base=y?+(y[1]+y[2]):l?+l[1]*100:null;
+ return base==null?(sm?1e6+sm:Infinity):base*10+sm;
+}
+const CODE=/(?:^|[\s.|,;:])([A-Z]{2,4}|[A-Z][a-z]{2,3})\s?-?(\d{3}[A-Za-z]?)(?=$|[\s|,;:])/;
+const SEMLINE=/((first|second|third|1st|2nd|3rd|harmattan|rain|fall|spring|summer|autumn)\s+semester|semester\s*(\d|i{1,2})\b|\b(19|20)\d{2}\s*[\/-]\s*(19|20)?\d{2}\b|\b[1-8]00\s*(level|lvl|l)\b)/i;
+function parseLine(line){
+ const m=line.match(CODE);if(!m||m.index>14)return null;
+ const code=(m[1]+' '+m[2]).toUpperCase();
+ const toks=line.slice(m.index+m[0].length).replace(/[|,;]/g,' ').split(/\s+/).filter(Boolean);
+ const title=[];let i=0;
+ for(;i<toks.length;i++){const t=toks[i];if(/^\d+(\.\d+)?$/.test(t)||(/^[A-F][+-]?$/.test(t)&&toks.slice(i+1).every(x=>/^(\d+(\.\d+)?|[A-F][+-]?|[A-Z]{1,4})$/.test(x))))break;title.push(t)}
+ const rest=toks.slice(i);
+ const nums=rest.filter(t=>/^\d+(\.\d+)?$/.test(t)).map(Number);
+ const lets=rest.filter(t=>/^[A-F]$/i.test(t)).map(t=>t.toUpperCase());
+ let u=nums.findIndex(n=>n>=1&&n<=9),unitsV=u<0?'':nums[u];
+ let grade=lets.length?lets[lets.length-1]:'',score='';
+ if(!grade){const sc=nums.filter((n,j)=>j!==u&&n<=100&&(n>=10||(u>=0&&j>u)));if(sc.length){score=sc[0];grade=fromScore(score)}}
+ else{const sc=nums.filter((n,j)=>j!==u&&n>=10&&n<=100);if(sc.length)score=sc[0]}
+ if(grade&&gp(grade)==null)grade=grade==='E'?'D':'F';
+ if(unitsV===''&&!grade)return null;
+ return{id:nid(),code,title:title.join(' ').replace(/\s+/g,' ').slice(0,80),units:unitsV,grade,score};
+}
+function parseText(text,name){
+ const out=[];let cur=null;
+ for(const raw of text.split(/\r?\n/)){const line=raw.replace(/\t/g,' ').trim();if(!line)continue;
+  const c=parseLine(line);
+  if(!c){const m=line.match(SEMLINE);if(m&&line.length<120){cur={id:nid(),name:line.replace(/\s+/g,' ').slice(0,60),kind:'past',courses:[]};out.push(cur)}continue}
+  if(!cur){cur={id:nid(),name,kind:'past',courses:[]};out.push(cur)}
+  cur.courses.push(c);
+ }
+ const kept=out.filter(s=>s.courses.length);
+ if(kept.length===1&&!SEMLINE.test(kept[0].name))kept[0].name=name;
+ return mergeSameName(kept);
+}
+function mergeSameName(sems){const m=new Map();for(const s of sems){const k=s.name.toLowerCase();if(m.has(k))m.get(k).courses.push(...s.courses);else m.set(k,s)}return[...m.values()]}
+function parseRows(rows,name){
+ const H=[['code',/code|course\s*(no|id|#)?$|^course$/i],['title',/title|name|description|subject/i],['units',/unit|credit|^cu$|^cr$|load|hours|^ch$/i],['grade',/grade|letter/i],['score',/score|mark|total|%/i],['sem',/semester|term|session|level|period/i]];
+ let hi=-1,map={};
+ for(let r=0;r<Math.min(rows.length,25)&&hi<0;r++){const m={};rows[r].forEach((v,j)=>{const t=String(v??'').trim();if(!t||t.length>40)return;for(const[k,re]of H)if(m[k]==null&&re.test(t)){m[k]=j;break}});
+  if(m.code!=null&&(m.units!=null||m.grade!=null||m.score!=null)){hi=r;map=m}}
+ if(hi<0)return parseText(rows.map(r=>r.map(v=>v??'').join('  ')).join('\n'),name);
+ const groups=new Map();
+ for(const row of rows.slice(hi+1)){const code=String(row[map.code]??'').trim();if(!code)continue;
+  const cm=code.match(/([A-Za-z]{2,4})\s?-?(\d{3}[A-Za-z]?)/);
+  let grade=map.grade!=null?String(row[map.grade]??'').trim().toUpperCase().charAt(0):'';
+  const score=map.score!=null&&row[map.score]!==''&&row[map.score]!=null&&isFinite(+row[map.score])?+row[map.score]:'';
+  if(!/^[A-F]$/.test(grade))grade=score!==''?fromScore(score):'';
+  if(grade&&gp(grade)==null)grade=grade==='E'?'D':'F';
+  const u=map.units!=null?parseFloat(row[map.units]):NaN;
+  const c={id:nid(),code:cm?(cm[1]+' '+cm[2]).toUpperCase():code.toUpperCase(),title:map.title!=null?String(row[map.title]??'').trim():'',units:isFinite(u)?u:'',grade,score};
+  const g=map.sem!=null&&String(row[map.sem]??'').trim()?String(row[map.sem]).trim():name;
+  if(!groups.has(g))groups.set(g,{id:nid(),name:g,kind:'past',courses:[]});groups.get(g).courses.push(c);
+ }
+ return[...groups.values()];
+}
+const loaded={};
+function lib(src,test){if(test())return Promise.resolve();return loaded[src]||(loaded[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete loaded[src];no(new Error('Could not load the file reader. Check your connection and try again.'))};document.head.appendChild(s)}))}
+const XLSX_SRC='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+const PDF_W='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js',PDF_SRC='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js';
+async function pdfText(buf){
+ await lib(PDF_W,()=>window.pdfjsWorker);await lib(PDF_SRC,()=>window.pdfjsLib);
+ const doc=await pdfjsLib.getDocument({data:buf}).promise;const lines=[];
+ for(let p=1;p<=doc.numPages;p++){const tc=await(await doc.getPage(p)).getTextContent();const rows=[];
+  for(const it of tc.items){if(!it.str||!it.str.trim())continue;const y=it.transform[5],x=it.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r){r={y,items:[]};rows.push(r)}r.items.push({x,s:it.str})}
+  rows.sort((a,b)=>b.y-a.y);for(const r of rows)lines.push(r.items.sort((a,b)=>a.x-b.x).map(i=>i.s.trim()).join('  '))}
+ return lines.join('\n');
+}
+async function readFile(f){
+ const name=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim()||'Uploaded semester',ext=(f.name.split('.').pop()||'').toLowerCase();
+ if(ext==='pdf'){const t=await pdfText(new Uint8Array(await f.arrayBuffer()));if(!t.trim())throw new Error(f.name+' has no readable text (it may be a scan). Paste the text instead.');return parseText(t,name)}
+ if(ext==='xlsx'||ext==='xls'){await lib(XLSX_SRC,()=>window.XLSX);const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+  const sheets=wb.SheetNames.map(n=>({n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true})})).filter(s=>s.rows.length);
+  return mergeSameName(sheets.flatMap(s=>parseRows(s.rows,sheets.length>1?s.n:name)))}
+ const txt=await f.text();
+ if(ext==='csv'||ext==='tsv'){const d=ext==='tsv'?'\t':(txt.split('\n')[0].split(';').length>txt.split('\n')[0].split(',').length?';':',');return parseRows(csvRows(txt,d),name)}
+ return parseText(txt,name);
+}
+function csvRows(t,d){const rows=[];let row=[],v='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){v+='"';i++}else q=false}else v+=c}
+  else if(c==='"')q=true;else if(c===d){row.push(v);v=''}else if(c==='\n'){row.push(v.replace(/\r$/,''));rows.push(row);row=[];v=''}else v+=c}
+ if(v||row.length){row.push(v);rows.push(row)}return rows}
+function addParsed(sems,src){
+ if(!sems.length){flash(`No courses found in ${src}. Each line needs a course code (like CSC 201) with units and a grade or score.`,'err');return 0}
+ const n=sems.reduce((a,s)=>a+s.courses.length,0);
+ mut(()=>{const i=S.semesters.findIndex(s=>s.kind==='future');i<0?S.semesters.push(...sems):S.semesters.splice(i,0,...sems)});
+ return n;
+}
+async function handle(files){
+ const done=[],errs=[];
+ for(const f of files){flash('Reading '+f.name+'…');try{const sems=await readFile(f);const n=sems.reduce((a,s)=>a+s.courses.length,0);if(n){addParsed(sems,f.name);done.push(`${f.name}: ${n} courses in ${sems.length} semester${sems.length>1?'s':''}`)}else errs.push(`No courses found in ${f.name}.`)}catch(e){errs.push(e.message||('Could not read '+f.name))}}
+ flash([...done,...errs].join(' · ')+(done.length?' Check the tables below and fix anything misread.':''),errs.length&&!done.length?'err':'ok');
+}
+$('#file').onchange=e=>{handle([...e.target.files]);e.target.value=''};
+const drop=$('#drop');
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('on')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('on')}));
+drop.addEventListener('drop',e=>{if(e.dataTransfer.files.length)handle([...e.dataTransfer.files])});
+$('#pasteBtn').onclick=()=>{$('#paste').classList.toggle('on');$('#pasteTxt').focus()};
+$('#pasteGo').onclick=()=>{const t=$('#pasteTxt').value;const nm=$('#pasteName').value.trim()||'Pasted semester';const sems=parseText(t,nm);const n=addParsed(sems,'the pasted text');if(n){flash(`Read ${n} courses into ${sems.length} semester${sems.length>1?'s':''}. Check them below.`,'ok');$('#pasteTxt').value=''}};
+
+render();
+}
+</script>
+</body>
+</html>
